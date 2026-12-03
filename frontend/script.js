@@ -34,60 +34,6 @@ const getLocalDateString = (date = new Date()) => {
   return `${year}-${month}-${day}`;
 };
 
-const habitDateStatusDisplay = {
-  inactive: { label: "Przed utworzeniem nawyku" },
-  "not-scheduled": { label: "Poza harmonogramem" },
-  completed: { label: "Wykonano" },
-  skipped: { label: "Pominięto" },
-  missed: { label: "Nie wykonano" },
-  pending: { label: "Dzisiaj, czeka na status" },
-  upcoming: { label: "Nadchodzący dzień" },
-};
-
-const habitDateStatusLegend = Object.entries(habitDateStatusDisplay)
-  .map(
-    ([status, { label }]) =>
-      `<li><span class="calendar-status-legend-color is-${status}" aria-hidden="true"></span><span>${label}</span></li>`,
-  )
-  .join("");
-
-const closeHabitInfoPopovers = () => {
-  document.querySelectorAll(".habit-info-button").forEach((button) => {
-    button.setAttribute("aria-expanded", "false");
-    button.closest(".habit-dropdown-wrapper")?.classList.remove("has-open-info");
-    const popover = document.getElementById(button.getAttribute("aria-controls"));
-    if (popover) popover.hidden = true;
-  });
-  document.body.classList.remove("has-habit-info");
-};
-
-const createHabitDateStatusResolver = (habit, todayString) => {
-  const createdDate = String(habit.createdAt).slice(0, 10);
-  const completedDates = new Set(
-    (habit.completedDates || []).map((date) => String(date).slice(0, 10)),
-  );
-  const skippedDates = new Set(
-    (habit.skippedDays || []).map((date) => String(date).slice(0, 10)),
-  );
-  const missedDates = new Set(
-    (habit.missedDays || []).map((date) => String(date).slice(0, 10)),
-  );
-
-  return (dateString) => {
-    if (dateString < createdDate) return "inactive";
-
-    const weekday = new Date(`${dateString}T00:00:00.000Z`).getUTCDay();
-    if (habit.weekdaysOnly && [0, 6].includes(weekday))
-      return "not-scheduled";
-    if (completedDates.has(dateString)) return "completed";
-    if (skippedDates.has(dateString)) return "skipped";
-    if (missedDates.has(dateString)) return "missed";
-    if (dateString === todayString) return "pending";
-    if (dateString > todayString) return "upcoming";
-    return "missed";
-  };
-};
-
 const getAvailableSkips = (habit, dateString = getLocalDateString()) => {
   const [year, month, day] = dateString.split("-").map(Number);
   const requestedDate = new Date(Date.UTC(year, month - 1, day));
@@ -100,6 +46,8 @@ const getAvailableSkips = (habit, dateString = getLocalDateString()) => {
   const weekStartString = weekStart.toISOString().slice(0, 10);
   const weekEndString = weekEnd.toISOString().slice(0, 10);
   const createdDate = String(habit.createdAt).slice(0, 10);
+  const isCreationWeek =
+    createdDate >= weekStartString && createdDate <= weekEndString;
   const firstEligibleDate =
     createdDate > weekStartString ? createdDate : weekStartString;
   const completedDates = new Set(
@@ -112,6 +60,7 @@ const getAvailableSkips = (habit, dateString = getLocalDateString()) => {
       String(skippedDate).slice(0, 10),
     ),
   );
+  let eligibleDaysThisWeek = 0;
   let completedDaysThisWeek = 0;
   let eligibleDaysRemaining = 0;
   let skippedDaysThisWeek = 0;
@@ -125,24 +74,31 @@ const getAvailableSkips = (habit, dateString = getLocalDateString()) => {
     const isWeekend = [0, 6].includes(currentDate.getUTCDay());
     if (habit.weekdaysOnly && isWeekend) continue;
 
+    eligibleDaysThisWeek++;
     if (completedDates.has(currentDateString)) completedDaysThisWeek++;
     if (skippedDates.has(currentDateString)) skippedDaysThisWeek++;
     if (
       currentDateString >= dateString &&
       !skippedDates.has(currentDateString) &&
-      !completedDates.has(currentDateString)
+      (!isCreationWeek || !completedDates.has(currentDateString))
     ) {
       eligibleDaysRemaining++;
     }
   }
 
-  const scheduledDaysPerWeek = habit.weekdaysOnly ? 5 : 7;
-  const weeklyTarget = Math.min(Number(habit.frequency), scheduledDaysPerWeek);
-  const weeklySkipLimit =
-    scheduledDaysPerWeek - Math.max(weeklyTarget, completedDaysThisWeek);
+  const weeklyTarget = Math.min(Number(habit.frequency), eligibleDaysThisWeek);
+  const requiredCompletions = Math.max(0, weeklyTarget - completedDaysThisWeek);
+  const weeklySkipLimit = isCreationWeek
+    ? Number(habit.frequency) >= (habit.weekdaysOnly ? 5 : 7)
+      ? 0
+      : eligibleDaysThisWeek - completedDaysThisWeek
+    : eligibleDaysThisWeek - Math.max(weeklyTarget, completedDaysThisWeek);
   const availableByLimit = Math.max(0, weeklySkipLimit - skippedDaysThisWeek);
+  const availableBySchedule = isCreationWeek
+    ? eligibleDaysRemaining
+    : Math.max(0, eligibleDaysRemaining - requiredCompletions);
 
-  return Math.min(eligibleDaysRemaining, availableByLimit);
+  return Math.min(availableBySchedule, availableByLimit);
 };
 
 const calculateStreaks = (habits, today = getLocalDateString()) => {
@@ -282,19 +238,51 @@ const renderWeekCalendar = (habits) => {
 
   const rows = habits
     .map((habit) => {
-      const getDateStatus = createHabitDateStatusResolver(habit, todayString);
+      const createdDate = String(habit.createdAt).slice(0, 10);
+      const completedDates = new Set(
+        (habit.completedDates || []).map((date) => String(date).slice(0, 10)),
+      );
+      const missedDates = new Set(
+        (habit.missedDays || []).map((date) => String(date).slice(0, 10)),
+      );
+      const skippedDates = new Set(
+        (habit.skippedDays || []).map((date) => String(date).slice(0, 10)),
+      );
       const cells = weekDates
         .map((date) => {
           const dateString = getLocalDateString(date);
-          const status = getDateStatus(dateString);
-          const { label } = habitDateStatusDisplay[status];
-          const todayClass = dateString === todayString ? " is-today" : "";
-          const adjacentMonthClass =
-            dateString.slice(0, 7) !== todayString.slice(0, 7)
-              ? " is-adjacent-month"
-              : "";
+          const isWeekend = [0, 6].includes(date.getDay());
+          let status = "pending";
+          let label = "Do wykonania";
+          let marker = "·";
 
-          return `<div class="week-calendar-cell week-calendar-status is-${status}${todayClass}${adjacentMonthClass}" title="${label}: ${dateString}" aria-label="${label}: ${dateString}"></div>`;
+          if (dateString < createdDate) {
+            status = "inactive";
+            label = "Przed dodaniem nawyku";
+            marker = "—";
+          } else if (habit.weekdaysOnly && isWeekend) {
+            status = "not-scheduled";
+            label = "Poza harmonogramem";
+            marker = "—";
+          } else if (completedDates.has(dateString)) {
+            status = "completed";
+            label = "Wykonano";
+            marker = "✓";
+          } else if (skippedDates.has(dateString)) {
+            status = "skipped";
+            label = "Pominięto";
+            marker = "–";
+          } else if (missedDates.has(dateString)) {
+            status = "missed";
+            label = "Nie wykonano";
+            marker = "×";
+          } else if (dateString > todayString) {
+            status = "upcoming";
+            label = "Nadchodzący dzień";
+            marker = "○";
+          }
+
+          return `<div class="week-calendar-cell week-calendar-status is-${status}" title="${label}: ${dateString}" aria-label="${label}: ${dateString}">${marker}</div>`;
         })
         .join("");
 
@@ -331,9 +319,6 @@ const renderWeekStatusEditor = (habit) => {
   const skippedDates = new Set(
     (habit.skippedDays || []).map((date) => String(date).slice(0, 10)),
   );
-  const missedDates = new Set(
-    (habit.missedDays || []).map((date) => String(date).slice(0, 10)),
-  );
   const initialAvailableSkips = getAvailableSkips(habit, weekStartString);
   const options = [];
 
@@ -349,9 +334,7 @@ const renderWeekStatusEditor = (habit) => {
       ? "completed"
       : skippedDates.has(dateString)
         ? "skipped"
-        : missedDates.has(dateString)
-          ? "missed"
-          : "pending";
+        : "pending";
     const label = new Intl.DateTimeFormat("pl-PL", {
       weekday: "short",
       day: "numeric",
@@ -376,8 +359,7 @@ const renderWeekStatusEditor = (habit) => {
         <select class="week-edit-status" ${options.length ? "" : "disabled"}>
           <option value="completed">Wykonano</option>
           <option value="skipped" ${initialAvailableSkips === 0 ? "disabled" : ""}>Pominięto</option>
-          <option value="missed">Nie wykonano</option>
-          <option value="pending">Bez statusu</option>
+          <option value="pending">Nie wykonano</option>
         </select>
       </label>
       <p class="week-skips-remaining" aria-live="polite">Pozostałe pominięcia w tym tygodniu: ${initialAvailableSkips}</p>
@@ -431,8 +413,6 @@ const updateWeekStatusEditor = (editor) => {
     updatedHabit.completedDates.push(dateSelect.value);
   if (statusSelect.value === "skipped")
     updatedHabit.skippedDays.push(dateSelect.value);
-  if (statusSelect.value === "missed")
-    updatedHabit.missedDays.push(dateSelect.value);
 
   const projectedAvailableSkips = getAvailableSkips(
     updatedHabit,
@@ -443,6 +423,197 @@ const updateWeekStatusEditor = (editor) => {
     "is-limit-reached",
     projectedAvailableSkips === 0,
   );
+};
+
+const renderMonthlyCalendar = (habits) => {
+  const calendarRoot = document.querySelector(".calendar-history");
+  const habitsList = calendarRoot?.querySelector(".calendar-history-habits");
+  const monthLabel = calendarRoot?.querySelector(".calendar-month-label");
+  if (!calendarRoot || !habitsList || !monthLabel) return;
+
+  const monthStart = new Date(
+    calendarViewMonth.getFullYear(),
+    calendarViewMonth.getMonth(),
+    1,
+  );
+  const monthEndString = getLocalDateString(
+    new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0),
+  );
+  const monthStartString = getLocalDateString(monthStart);
+  const today = getLocalDateString();
+  const currentMonthStart = new Date();
+  currentMonthStart.setDate(1);
+  currentMonthStart.setHours(0, 0, 0, 0);
+  const earliestHabitDate = habits
+    .map((habit) => String(habit.createdAt).slice(0, 10))
+    .sort()[0];
+  const earliestMonthStart = earliestHabitDate
+    ? new Date(`${earliestHabitDate}T00:00:00`)
+    : currentMonthStart;
+  const previousMonthButton = calendarRoot.querySelector(
+    '[data-calendar-month="-1"]',
+  );
+  const nextMonthButton = calendarRoot.querySelector(
+    '[data-calendar-month="1"]',
+  );
+
+  monthLabel.textContent = new Intl.DateTimeFormat("pl-PL", {
+    month: "long",
+    year: "numeric",
+  }).format(monthStart);
+  previousMonthButton.disabled = monthStart <= earliestMonthStart;
+  nextMonthButton.disabled = monthStart >= currentMonthStart;
+
+  const habitsInMonth = habits.filter(
+    (habit) => {
+      const createdDate = String(habit.createdAt).slice(0, 10);
+      const deletedDate = habit.deletedAt
+        ? String(habit.deletedAt).slice(0, 10)
+        : null;
+      return (
+        createdDate <= monthEndString &&
+        (!deletedDate || deletedDate >= monthStartString)
+      );
+    },
+  );
+
+  if (!habitsInMonth.length) {
+    habitsList.innerHTML =
+      '<p class="calendar-history-empty-message">W tym miesiącu nie było jeszcze żadnych nawyków.</p>';
+    return;
+  }
+
+  const weekdays = ["Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Nd"];
+  const firstWeekday = (monthStart.getDay() + 6) % 7;
+  const daysInMonth = new Date(
+    monthStart.getFullYear(),
+    monthStart.getMonth() + 1,
+    0,
+  ).getDate();
+  const headers = weekdays
+    .map((weekday) => `<span class="calendar-history-weekday">${weekday}</span>`)
+    .join("");
+  const cards = habitsInMonth
+    .map((habit) => {
+      const completedDates = new Set(
+        (habit.completedDates || []).map((date) => String(date).slice(0, 10)),
+      );
+      const skippedDates = new Set(
+        (habit.skippedDays || []).map((date) => String(date).slice(0, 10)),
+      );
+      const missedDates = new Set(
+        (habit.missedDays || []).map((date) => String(date).slice(0, 10)),
+      );
+      const lateUpdatedDates = new Set(
+        (habit.lateUpdatedDates || []).map((date) => String(date).slice(0, 10)),
+      );
+      const createdDate = String(habit.createdAt).slice(0, 10);
+      const deletedDate = habit.deletedAt
+        ? String(habit.deletedAt).slice(0, 10)
+        : null;
+      const archivedPeriods = (habit.archivedPeriods || []).map((period) => ({
+        from: String(period.from).slice(0, 10),
+        to: String(period.to).slice(0, 10),
+      }));
+      const cells = Array.from({ length: firstWeekday }, () =>
+        '<span class="calendar-history-empty-day" aria-hidden="true"></span>',
+      );
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(
+          monthStart.getFullYear(),
+          monthStart.getMonth(),
+          day,
+        );
+        const dateString = getLocalDateString(date);
+        const isWeekend = [0, 6].includes(date.getDay());
+        const isBeforeHabit = dateString < createdDate;
+        const isAfterDeletion = deletedDate && dateString > deletedDate;
+        const isArchivedPeriod = archivedPeriods.some(
+          (period) => dateString >= period.from && dateString < period.to,
+        );
+        const isUpcoming = dateString > today;
+        const isNotScheduled = habit.weekdaysOnly && isWeekend;
+        const status =
+          isBeforeHabit || isAfterDeletion || isArchivedPeriod
+            ? "inactive"
+            : completedDates.has(dateString)
+              ? "completed"
+              : skippedDates.has(dateString)
+                ? "skipped"
+                : missedDates.has(dateString)
+                  ? "missed"
+                  : isUpcoming
+                    ? "upcoming"
+                    : "pending";
+        const late = lateUpdatedDates.has(dateString);
+        const disabled =
+          isBeforeHabit ||
+          isAfterDeletion ||
+          isArchivedPeriod ||
+          isUpcoming ||
+          isNotScheduled;
+        const statusLabel = {
+          completed: "Wykonano",
+          skipped: "Pominięto",
+          missed: "Nie wykonano",
+          upcoming: "Nadchodzący dzień",
+          pending: "Do wykonania",
+        }[status];
+        const description = isBeforeHabit
+          ? "Przed dodaniem nawyku"
+          : isAfterDeletion
+            ? "Po usunięciu nawyku"
+            : isArchivedPeriod
+              ? "Nawyk był zarchiwizowany"
+              : isNotScheduled
+                ? "Poza harmonogramem"
+                : `${statusLabel}: ${dateString}${late ? ", spóźniona korekta" : ""}`;
+        const dayClasses = [
+          "calendar-history-day",
+          `is-${status}`,
+          late ? "is-late-updated" : "",
+          dateString === today ? "is-today" : "",
+          isBeforeHabit || isAfterDeletion || isArchivedPeriod || isNotScheduled
+            ? "is-inactive"
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+        cells.push(
+          `<button class="${dayClasses}" type="button" data-calendar-date="${dateString}" aria-pressed="false" aria-label="${escapeHTML(description)}" title="${escapeHTML(description)}" ${disabled ? "disabled" : ""}><span>${day}</span>${late ? '<i class="late-update-indicator" aria-label="Spóźniona korekta"></i>' : ""}</button>`,
+        );
+      }
+
+      const calendarCells = headers + cells.join("");
+      return `
+        <article class="calendar-history-habit" data-habit-id="${escapeHTML(habit._id)}">
+          <div class="calendar-history-habit-heading">
+            <div>
+              <h3 class="heading-tertiary">${escapeHTML(habit.name)}</h3>
+              <p class="paragraph-description">${escapeHTML(getHabitScheduleText(habit))}</p>
+            </div>
+            <span class="calendar-selected-count" aria-live="polite">Nie wybrano dni</span>
+          </div>
+          <div class="calendar-history-grid">${calendarCells}</div>
+          <div class="calendar-history-actions">
+            <label>
+              Ustaw status dla zaznaczonych dni
+              <select class="calendar-bulk-status">
+                <option value="completed">Wykonano</option>
+                <option value="skipped">Pominięto</option>
+                <option value="pending">Nie wykonano</option>
+              </select>
+            </label>
+            <button class="calendar-save-selection" type="button" disabled>Zapisz zaznaczone dni</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  habitsList.innerHTML = cards;
 };
 
 // BLANK HABIT UI UPDATE
@@ -464,7 +635,7 @@ const ActiveBlankHabitUI = function () {
 // blankHabitUI();
 
 // RENDER HABIT
-const renderHabit = function (habit, prepend = true) {
+const renderHabit = function (habit) {
   const today = new Date();
 
   const currentYear = today.getFullYear();
@@ -474,8 +645,17 @@ const renderHabit = function (habit, prepend = true) {
 
   const color = habit.color;
   const iconBackgroundColor = hexToRgba(color, 0.15);
-  const todayString = getLocalDateString(today);
-  const getDateStatus = createHabitDateStatusResolver(habit, todayString);
+
+  const completedDates = new Set(
+    (habit.completedDates || []).map((date) => String(date).slice(0, 10)),
+  );
+  const missedDates = new Set(
+    (habit.missedDays || []).map((date) => String(date).slice(0, 10)),
+  );
+  const skippedDates = new Set(
+    (habit.skippedDays || []).map((date) => String(date).slice(0, 10)),
+  );
+  const habitCreatedDateString = String(habit.createdAt).slice(0, 10);
 
   //calendar
   const firstDayOfMonth =
@@ -505,14 +685,33 @@ const renderHabit = function (habit, prepend = true) {
       const dayClasses = ["calendar-cell", "calendar-day"];
       const isCurrentMonth = date.getMonth() === currentMonth;
       const isToday = date.toDateString() === today.toDateString();
-      const status = getDateStatus(dateString);
-      const { label } = habitDateStatusDisplay[status];
 
+      // adding adjacent month class
       if (!isCurrentMonth) dayClasses.push("is-adjacent-month");
-      if (isToday) dayClasses.push("is-today");
-      dayClasses.push(`is-${status}`);
 
-      return `<li class="${dayClasses.join(" ")}" title="${label}: ${dateString}" aria-label="${label}: ${dateString}"><span class="day-panel-fake-checkbox">${day}</span></li>`;
+      // adding today class
+      if (isToday) dayClasses.push("is-today");
+
+      // adding day before habit class
+      if (dateString < habitCreatedDateString) {
+        dayClasses.push("is-before-habit");
+      }
+
+      // adding completed day class
+      if (completedDates.has(dateString)) {
+        dayClasses.push("is-completed");
+      }
+
+      // adding missed day class
+      if (missedDates.has(dateString)) {
+        dayClasses.push("is-missed");
+      }
+
+      if (skippedDates.has(dateString)) {
+        dayClasses.push("is-skipped");
+      }
+
+      return `<li class="${dayClasses.join(" ")}"><span class="day-panel-fake-checkbox">${day}</span></li>`;
     },
   ).join("");
 
@@ -521,24 +720,12 @@ const renderHabit = function (habit, prepend = true) {
 
   //frequency
   const scheduleText = getHabitScheduleText(habit);
-  const availableSkips = getAvailableSkips(habit);
 
   // final HTML to insert
   const HTML = `
               <div class="grid wrapper-habit-panel" data-habit-id=${habit._id}>
                 <div class="habit-dropdown-wrapper">
-                  <button class="btn--edit-habit" type="button" aria-label="Opcje nawyku" title="Opcje nawyku">&vellip;</button>
-                  <button class="habit-info-button" type="button" aria-label="Legenda i informacje o nawyku" aria-haspopup="dialog" aria-expanded="false" aria-controls="habit-info-${habit._id}" title="Legenda statusów">i</button>
-                  <div class="habit-info-popover" id="habit-info-${habit._id}" role="dialog" aria-label="Legenda statusów" hidden>
-                    <button class="habit-info-close" type="button" aria-label="Zamknij legendę">×</button>
-                    <strong>Legenda statusów</strong>
-                    <ul class="calendar-status-legend" aria-label="Kolory statusów dni">
-                      ${habitDateStatusLegend}
-                    </ul>
-                    <strong>Informacje o nawyku</strong>
-                    <p>${scheduleText}</p>
-                    <p>Pozostałe pominięcia w tym tygodniu: <strong>${availableSkips}</strong></p>
-                  </div>
+                  <button class="btn--edit-habit">&vellip;</button>
                   <div class="habit-dropdown-menu">
                     <button class="edit-button">
                       <img
@@ -583,13 +770,13 @@ const renderHabit = function (habit, prepend = true) {
   `;
 
   //inserting html to container
-  habitsContainer.insertAdjacentHTML(prepend ? "afterbegin" : "beforeend", HTML);
+  habitsContainer.insertAdjacentHTML("afterbegin", HTML);
 };
 
 // DELATE HABIT
 
 //////////////////////////////// LOGIN / REGISER //////////////////////////////////
-const API_URL = "http://localhost:5000";
+const API_URL = "https://habit-hub.onrender.com";
 const loginPopup = document.querySelector(".section-login-popup");
 const loginView = document.querySelector(".auth-view-login");
 const registerView = document.querySelector(".auth-view-register");
@@ -665,21 +852,22 @@ async function loadHabits() {
   if (!token) {
     if (habitsContainer) habitsContainer.innerHTML = "";
     if (habitListCount) habitListCount.textContent = formatHabitCount(0);
+    renderMonthlyCalendar([]);
     ActiveBlankHabitUI();
     return;
   }
 
   try {
-    const response = await fetch(
-      `${API_URL}/api/habits?today=${getLocalDateString()}`,
-      {
+    const habitsUrl = calendarHistoryRoot
+      ? `${API_URL}/api/habits?includeArchived=true`
+      : `${API_URL}/api/habits`;
+    const response = await fetch(habitsUrl, {
       method: "GET",
 
       headers: {
         Authorization: `Bearer ${token}`,
       },
-      },
-    );
+    });
 
     const data = await response.json();
 
@@ -687,27 +875,9 @@ async function loadHabits() {
       throw new Error(data.message || "Nie udało się pobrać nawyków");
     }
 
-    const currentHabitOrder = new Map(
-      Array.from(habitsContainer?.children || [], (panel, index) => [
-        panel.dataset.habitId,
-        index,
-      ]),
-    );
-    const habitsToRender = [...data.habits];
-    if (currentHabitOrder.size) {
-      habitsToRender.sort((left, right) => {
-        const leftIndex = currentHabitOrder.get(String(left._id));
-        const rightIndex = currentHabitOrder.get(String(right._id));
-        if (leftIndex === undefined) return rightIndex === undefined ? 0 : 1;
-        if (rightIndex === undefined) return -1;
-        return leftIndex - rightIndex;
-      });
-    } else {
-      habitsToRender.reverse();
-    }
-
     dashboardHabits = data.habits;
     renderWeekCalendar(data.habits);
+    renderMonthlyCalendar(data.habits);
     if (habitListCount) {
       habitListCount.textContent = formatHabitCount(data.habits.length);
     }
@@ -721,8 +891,8 @@ async function loadHabits() {
     habitsContainer.innerHTML = "";
 
     // Renderujemy każdy habit
-    habitsToRender.forEach((habit) => {
-      renderHabit(habit, false);
+    data.habits.forEach((habit) => {
+      renderHabit(habit);
     });
   } catch (error) {
     console.error("Błąd podczas pobierania nawyków:", error);
@@ -730,8 +900,59 @@ async function loadHabits() {
     // Jeżeli token wygasł / jest nieprawidłowy
     if (error.message === "Nieprawidłowy lub wygasły token") {
       localStorage.removeItem("token");
-      habitsContainer.innerHTML = "";
+      if (habitsContainer) habitsContainer.innerHTML = "";
+      renderMonthlyCalendar([]);
     }
+  }
+}
+
+async function loadArchivedHabits() {
+  if (!archivedHabitsContainer) return;
+
+  const token = localStorage.getItem("token");
+  if (!token) {
+    archivedHabitsContainer.innerHTML =
+      '<p class="archived-habits-message">Zaloguj się, aby zobaczyć usunięte nawyki.</p>';
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/api/habits?archivedOnly=true`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await response.json();
+
+    if (!response.ok)
+      throw new Error(data.message || "Nie udało się pobrać usuniętych nawyków");
+
+    const archivedHabits = data.habits.filter((habit) => habit.deletedAt);
+    if (!archivedHabits.length) {
+      archivedHabitsContainer.innerHTML =
+        '<p class="archived-habits-message">Nie masz usuniętych nawyków.</p>';
+      return;
+    }
+
+    archivedHabitsContainer.innerHTML = archivedHabits
+      .map((habit) => {
+        const deletedDate = habit.deletedAt
+          ? new Intl.DateTimeFormat("pl-PL").format(new Date(habit.deletedAt))
+          : "";
+        return `
+          <article class="archived-habit-card" data-habit-id="${escapeHTML(habit._id)}">
+            <div class="archived-habit-details">
+              <h2 class="heading-tertiary">${escapeHTML(habit.name)}</h2>
+              <p class="paragraph-description">${escapeHTML(getHabitScheduleText(habit))}</p>
+              <p class="archived-habit-deleted-date">Usunięto: ${escapeHTML(deletedDate)}</p>
+            </div>
+            <button class="restore-archived-habit" type="button">Przywróć nawyk</button>
+          </article>
+        `;
+      })
+      .join("");
+  } catch (error) {
+    console.error("Błąd podczas pobierania usuniętych nawyków:", error);
+    archivedHabitsContainer.innerHTML =
+      `<p class="archived-habits-message">${escapeHTML(error.message)}</p>`;
   }
 }
 
@@ -859,6 +1080,13 @@ const iconPicker = document.querySelector(".icon-picker");
 const pickerTrigger = document.querySelector(".picker-trigger");
 const iconMenu = document.querySelector(".icon-picker-menu");
 const habitsContainer = document.querySelector(".habits-container");
+const archivedHabitsContainer = document.querySelector(".archived-habits-list");
+let calendarViewMonth = new Date(
+  new Date().getFullYear(),
+  new Date().getMonth(),
+  1,
+);
+const calendarHistoryRoot = document.querySelector(".calendar-history");
 const addHabitBtn = document.querySelector(".btn--add-habit");
 const inputIcon = document.querySelector(".icon-selector-icon");
 const inputName = document.querySelector(".input-name");
@@ -1001,7 +1229,7 @@ addHabitBtn?.addEventListener("click", async function () {
       return;
     }
 
-    const response = await fetch(`${API_URL}/api/habits`, {
+    const response = await fetch("https://habit-hub.onrender.com/api/habits", {
       method: "POST",
 
       headers: {
@@ -1044,30 +1272,6 @@ addHabitBtn?.addEventListener("click", async function () {
 //// EDIT HABIT BUTTON ///
 // event listener
 habitsContainer?.addEventListener("click", async function (e) {
-  const closeInfoButton = e.target.closest(".habit-info-close");
-  if (closeInfoButton) {
-    closeHabitInfoPopovers();
-    return;
-  }
-
-  const infoButton = e.target.closest(".habit-info-button");
-  if (infoButton) {
-    const wrapper = infoButton.closest(".habit-dropdown-wrapper");
-    const popover = wrapper?.querySelector(".habit-info-popover");
-    if (!popover) return;
-
-    const shouldOpen = popover.hidden;
-    closeHabitInfoPopovers();
-    wrapper.querySelector(".habit-dropdown-menu")?.classList.remove("is-open");
-    popover.hidden = !shouldOpen;
-    infoButton.setAttribute("aria-expanded", String(shouldOpen));
-    if (shouldOpen) {
-      wrapper.classList.add("has-open-info");
-      document.body.classList.add("has-habit-info");
-    }
-    return;
-  }
-
   const saveDayButton = e.target.closest(".save-week-status");
   if (saveDayButton) {
     const habitPanel = saveDayButton.closest(".wrapper-habit-panel");
@@ -1124,13 +1328,15 @@ habitsContainer?.addEventListener("click", async function (e) {
     }
 
     // delete confirm
-    const confirmed = confirm("Czy na pewno chcesz usunąć ten nawyk?");
+    const confirmed = confirm(
+      "Czy na pewno chcesz usunąć ten nawyk? Jego historia pozostanie w kalendarzu.",
+    );
 
     if (!confirmed) return;
 
     try {
       const response = await fetch(
-        `${API_URL}/api/habits/${habitId}`,
+        `https://habit-hub.onrender.com/api/habits/${habitId}`,
         {
           method: "DELETE",
 
@@ -1146,7 +1352,7 @@ habitsContainer?.addEventListener("click", async function (e) {
         throw new Error(data.message || "Nie udało się usunąć nawyku");
       }
 
-      console.log("Backend usunął habit:", data);
+      console.log("Backend zarchiwizował habit:", data);
 
       // usuwamy habit również z UI
       habitPanel.remove();
@@ -1199,7 +1405,6 @@ habitsContainer?.addEventListener("click", async function (e) {
   const wrapper = button.closest(".habit-dropdown-wrapper");
   const menu = wrapper?.querySelector(".habit-dropdown-menu");
 
-  closeHabitInfoPopovers();
   menu?.classList.toggle("is-open");
 });
 
@@ -1214,6 +1419,108 @@ habitsContainer?.addEventListener("change", (e) => {
   }
 
   updateWeekStatusEditor(editor);
+});
+
+calendarHistoryRoot?.addEventListener("click", async (e) => {
+  const monthButton = e.target.closest("[data-calendar-month]");
+  if (monthButton) {
+    calendarViewMonth.setMonth(
+      calendarViewMonth.getMonth() + Number(monthButton.dataset.calendarMonth),
+    );
+    renderMonthlyCalendar(dashboardHabits);
+    return;
+  }
+
+  const dayButton = e.target.closest(".calendar-history-day");
+  if (dayButton && !dayButton.disabled) {
+    const habitCard = dayButton.closest(".calendar-history-habit");
+    dayButton.classList.toggle("is-selected");
+    dayButton.setAttribute(
+      "aria-pressed",
+      String(dayButton.classList.contains("is-selected")),
+    );
+    const selectedCount = habitCard.querySelectorAll(
+      ".calendar-history-day.is-selected",
+    ).length;
+    habitCard.querySelector(".calendar-selected-count").textContent =
+      selectedCount === 0
+        ? "Nie wybrano dni"
+        : `Wybrano: ${selectedCount} ${selectedCount === 1 ? "dzień" : "dni"}`;
+    habitCard.querySelector(".calendar-save-selection").disabled =
+      selectedCount === 0;
+    return;
+  }
+
+  const saveButton = e.target.closest(".calendar-save-selection");
+  if (!saveButton) return;
+
+  const habitCard = saveButton.closest(".calendar-history-habit");
+  const dates = Array.from(
+    habitCard.querySelectorAll(".calendar-history-day.is-selected"),
+    (button) => button.dataset.calendarDate,
+  );
+  const status = habitCard.querySelector(".calendar-bulk-status").value;
+  const token = localStorage.getItem("token");
+  if (!token) {
+    alert("Musisz być zalogowany!");
+    return;
+  }
+
+  saveButton.disabled = true;
+  try {
+    const response = await fetch(
+      `${API_URL}/api/habits/${habitCard.dataset.habitId}/day-status/bulk`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ dates, status }),
+      },
+    );
+    const data = await response.json();
+
+    if (!response.ok)
+      throw new Error(data.message || "Nie udało się zmienić statusów dni");
+    await loadHabits();
+  } catch (error) {
+    alert(error.message);
+    saveButton.disabled = false;
+  }
+});
+
+archivedHabitsContainer?.addEventListener("click", async (e) => {
+  const restoreButton = e.target.closest(".restore-archived-habit");
+  if (!restoreButton) return;
+
+  const habitCard = restoreButton.closest(".archived-habit-card");
+  const token = localStorage.getItem("token");
+  if (!token) {
+    alert("Musisz być zalogowany!");
+    return;
+  }
+
+  restoreButton.disabled = true;
+  try {
+    const response = await fetch(
+      `${API_URL}/api/habits/${habitCard.dataset.habitId}/restore`,
+      {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    const data = await response.json();
+
+    if (!response.ok)
+      throw new Error(data.message || "Nie udało się przywrócić nawyku");
+
+    await loadArchivedHabits();
+    alert("Nawyk został przywrócony. Jego wcześniejsza historia jest zachowana.");
+  } catch (error) {
+    alert(error.message);
+    restoreButton.disabled = false;
+  }
 });
 
 // Closing dropdowns
@@ -1233,11 +1540,6 @@ document.addEventListener("click", function (e) {
       dropdown.classList.remove("is-open");
     }
   });
-  closeHabitInfoPopovers();
-});
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeHabitInfoPopovers();
 });
 
 ////////////////////////////////////// INDEX HTML //////////////////////////////////
@@ -1264,6 +1566,8 @@ const updateStreakStats = (habits, date) => {
 
 // CHANGING UI AFTER ADDING HABITS
 async function changeMainPageUI() {
+  if (!mainPageNameDisplay) return;
+
   const token = localStorage.getItem("token");
   const userName = localStorage.getItem("name");
   const today = getLocalDateString();
@@ -1289,16 +1593,13 @@ async function changeMainPageUI() {
   }
 
   try {
-    const response = await fetch(
-      `${API_URL}/api/habits?today=${getLocalDateString()}`,
-      {
+    const response = await fetch("https://habit-hub.onrender.com/api/habits", {
       method: "GET",
 
       headers: {
         Authorization: `Bearer ${token}`,
       },
-      },
-    );
+    });
 
     const data = await response.json();
 
@@ -1405,7 +1706,8 @@ async function changeMainPageUI() {
     // Jeżeli token wygasł / jest nieprawidłowy
     if (error.message === "Nieprawidłowy lub wygasły token") {
       localStorage.removeItem("token");
-      habitsContainer.innerHTML = "";
+      if (habitsContainer) habitsContainer.innerHTML = "";
+      renderMonthlyCalendar([]);
     }
   }
 }
@@ -1433,7 +1735,7 @@ sectionDayToDo?.addEventListener("click", async function (e) {
   const today = getLocalDateString();
 
   const response = await fetch(
-    `${API_URL}/api/habits/${habitID}/${isSkip ? "skip" : "complete"}`,
+    `https://habit-hub.onrender.com/api/habits/${habitID}/${isSkip ? "skip" : "complete"}`,
     {
       method: "PATCH",
       headers: {
@@ -1541,33 +1843,4 @@ dailyChart?.render();
 
 ///////////////////////////// LOAD HABITS BACKEND //////////////////////////////
 loadHabits();
-
-let lastRenderedLocalDate = getLocalDateString();
-
-const refreshIfLocalDateChanged = async () => {
-  const currentLocalDate = getLocalDateString();
-  if (currentLocalDate === lastRenderedLocalDate) return;
-
-  lastRenderedLocalDate = currentLocalDate;
-  await changeMainPageUI();
-  await loadHabits();
-};
-
-const scheduleNextMidnightRefresh = () => {
-  const nextMidnight = new Date();
-  nextMidnight.setHours(24, 0, 1, 0);
-
-  window.setTimeout(async () => {
-    try {
-      await refreshIfLocalDateChanged();
-    } finally {
-      scheduleNextMidnightRefresh();
-    }
-  }, nextMidnight.getTime() - Date.now());
-};
-
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") refreshIfLocalDateChanged();
-});
-
-scheduleNextMidnightRefresh();
+loadArchivedHabits();

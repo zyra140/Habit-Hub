@@ -42,10 +42,32 @@ const habitSchema = new mongoose.Schema({
       type: String,
     },
   ],
+  lateUpdatedDates: [
+    {
+      type: String,
+    },
+  ],
   createdAt: {
     type: Date,
     default: Date.now,
   },
+  deletedAt: {
+    type: Date,
+    default: null,
+  },
+  archivedPeriods: [
+    {
+      _id: false,
+      from: {
+        type: Date,
+        required: true,
+      },
+      to: {
+        type: Date,
+        required: true,
+      },
+    },
+  ],
 });
 
 module.exports = mongoose.model("Habit", habitSchema);
