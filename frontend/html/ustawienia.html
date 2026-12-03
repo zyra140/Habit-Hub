@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Habits Hab</title>
+    <title>Ustawienia | Habit Hub</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -78,7 +78,22 @@
         </ul>
       </nav>
     </header>
-    <div class="main-container"></div>
+    <main class="section-archived-habits">
+      <div class="container">
+        <section class="archived-habits">
+          <div class="archived-habits-heading">
+            <h1 class="heading-secondary">Usunięte nawyki</h1>
+            <p class="paragraph-description">
+              Przywróć nawyk, aby znów pojawił się na liście. Jego poprzednia
+              historia pozostanie zachowana.
+            </p>
+          </div>
+          <div class="archived-habits-list" aria-live="polite">
+            <p class="archived-habits-message">Wczytywanie usuniętych nawyków…</p>
+          </div>
+        </section>
+      </div>
+    </main>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script src="../script.js"></script>
   </body>
