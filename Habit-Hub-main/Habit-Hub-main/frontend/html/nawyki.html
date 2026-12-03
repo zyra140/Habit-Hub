@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HabHab</title>
+
+    <script>
+      try {
+        if (localStorage.getItem("token")) {
+          document.documentElement.classList.add("has-saved-session");
+        }
+      } catch (error) {}
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="../css/general.css" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+
+  <body class="modal-open">
+    <header class="header">
+      <img class="logo" src="../icons/logo_horizontal.png" alt="HabHab logo" />
+      <nav class="main-nav grid">
+        <ul class="main-nav-list">
+          <li>
+            <a class="main-nav-link" href="../html/index.html"
+              ><img
+                class="nav-icon"
+                src="../icons/house-regular-full.svg"
+                alt=""
+              />Przegląd</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link active" href="../html/nawyki.html"
+              ><img
+                class="nav-icon"
+                src="../icons/spiral-solid-full.svg"
+                alt=""
+              />Nawyki</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/statystyki.html"
+              ><img
+                class="nav-icon"
+                src="../icons/chart-bar-regular-full.svg"
+                alt=""
+              />Statystyki</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/kalendarz.html"
+              ><img
+                class="nav-icon"
+                src="../icons/calendar-days-regular-full.svg"
+                alt=""
+              />Kalendarz</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/znajomi.html"
+              ><img
+                class="nav-icon"
+                src="../icons/user-regular-full.svg"
+                alt=""
+              />Znajomi</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/ustawienia.html"
+              ><img
+                class="nav-icon"
+                src="../icons/gear-solid-full.svg"
+                alt=""
+              />Ustawienia</a
+            >
+          </li>
+        </ul>
+        <div class="nav-profile-wrapper">
+          <div class="profile-img default-profile-img">
+            <p class="name-letter"></p>
+          </div>
+          <!-- <img class="profile-img" src="" alt="" /> -->
+          <p class="paragraph-description" id="profileName"></p>
+          <img class="profile-arrow-img" src="../icons/arrow-down.svg" alt="" />
+
+          <!-- dropdown -->
+          <div class="profile-dropdown-menu">
+            <button class="profile-image-change-button">
+              <img
+                class="icon-dropdown"
+                src="../icons/edit-pencil-line-01-svgrepo-com.svg"
+                alt=""
+              />
+              Zmień zdjęcie
+            </button>
+            <button class="profile-name-change-button">
+              <img
+                class="icon-dropdown"
+                src="../icons/edit-pencil-line-01-svgrepo-com.svg"
+                alt=""
+              />
+              Zmień nazwę
+            </button>
+            <button class="log-out-button">
+              <img
+                class="icon-dropdown"
+                src="../icons/habit-icons/bed.svg"
+                alt=""
+              />
+              Wyloguj
+            </button>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <!-- LOGIN POP UP -->
+      <section
+        class="section-login-popup"
+        aria-modal="true"
+        role="dialog"
+        aria-labelledby="auth-title"
+        tabindex="-1"
+      >
+        <div class="grid grid-login-popup" tabindex="-1">
+          <div class="grid grid-login-left">
+            <img class="logo-login" src="../icons/logo_horizontal.png" alt="" />
+            <h2 class="heading-secondary">Witaj ponownie!</h2>
+            <p class="paragraph-description">
+              Zaloguj się, aby kontynuować budowanie lepszych nawyków.
+            </p>
+            <img
+              class="image-login"
+              src="../Images/habit-hero (2)-nobg.svg"
+              alt=""
+            />
+          </div>
+          <div class="grid grid-login-right">
+            <div class="auth-view auth-view-login">
+              <div class="wrapper-popup-heading">
+                <h2 class="heading-secondary" id="auth-title">Zaloguj się</h2>
+                <p class="paragraph-description">
+                  Wprowadź swoje dane, aby uzyskać dostęp do swojego konta.
+                </p>
+              </div>
+              <div class="grid wrapper-login-email">
+                <label class="login-popup-label" for="login-email"
+                  >Adres e-mail</label
+                >
+                <input
+                  class="input-email"
+                  type="email"
+                  placeholder="twój@email.pl"
+                  id="login-email"
+                  autocomplete="email"
+                />
+              </div>
+              <div class="grid wrapper-login-password">
+                <label class="login-popup-label" for="login-password"
+                  >Hasło</label
+                >
+                <input
+                  class="input-password"
+                  type="password"
+                  placeholder="Wpisz swoje hasło"
+                  id="login-password"
+                  autocomplete="current-password"
+                />
+              </div>
+              <button class="btn btn--login" type="button">Zaloguj się</button>
+              <div class="login-divider" aria-label="lub"><span>lub</span></div>
+              <button class="btn btn--login--google" type="button">
+                Zaloguj się przez Google
+              </button>
+              <p class="paragraph-description auth-switch-text">
+                Nie masz konta?
+                <button class="register-link auth-switch" type="button">
+                  Zarejestruj się
+                </button>
+              </p>
+            </div>
+            <div class="auth-view auth-view-register" hidden>
+              <div class="wrapper-popup-heading">
+                <h2 class="heading-secondary">Utwórz konto</h2>
+                <p class="paragraph-description">
+                  Załóż konto i zacznij budować lepsze nawyki.
+                </p>
+              </div>
+              <div class="grid wrapper-login-email">
+                <label class="login-popup-label" for="register-name"
+                  >Imię</label
+                >
+                <input
+                  class="input-email"
+                  type="text"
+                  placeholder="Jak masz na imię?"
+                  id="register-name"
+                  autocomplete="name"
+                />
+              </div>
+              <div class="grid wrapper-login-email">
+                <label class="login-popup-label" for="register-email"
+                  >Adres e-mail</label
+                >
+                <input
+                  class="input-email"
+                  type="email"
+                  placeholder="twój@email.pl"
+                  id="register-email"
+                  autocomplete="email"
+                />
+              </div>
+              <div class="grid wrapper-login-password">
+                <label class="login-popup-label" for="register-password"
+                  >Hasło</label
+                >
+                <input
+                  class="input-password"
+                  type="password"
+                  placeholder="Utwórz hasło"
+                  id="register-password"
+                  autocomplete="new-password"
+                />
+              </div>
+              <div class="grid wrapper-login-password">
+                <label class="login-popup-label" for="register-password-confirm"
+                  >Powtórz hasło</label
+                >
+                <input
+                  class="input-password"
+                  type="password"
+                  placeholder="Powtórz hasło"
+                  id="register-password-confirm"
+                  autocomplete="new-password"
+                />
+              </div>
+              <button class="btn btn--login" type="button">Załóż konto</button>
+              <p class="paragraph-description auth-switch-text">
+                Masz już konto?
+                <button class="register-link auth-switch" type="button">
+                  Wróć do logowania
+                </button>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- ADD HABBIT SECTION -->
+      <section class="section-add-habit">
+        <div class="container container-add-habit">
+          <div class="add-habbit-text-box">
+            <h1 class="heading-primary">Dodaj nawyki</h1>
+            <p class="paragraph-description">
+              Wybierz nawyki, które chcesz realizować w danym miesiącu i
+              zaznaczaj postępy każdego dnia.
+            </p>
+          </div>
+          <!-- <div class="wrapper-month-switcher">
+            <button class="btn btn--month-switcher">
+              <img class="habit-icon" src="../icons/arrow-left.svg" alt="" />
+            </button>
+            <div class="wrapper-month-picker">
+              <p class="date">Czerwiec 2024</p>
+              <button class="btn btn--month-switcher-down">
+                <img class="habit-icon" src="../icons/arrow-down.svg" alt="" />
+              </button>
+            </div>
+            <button class="btn btn--month-switcher">
+              <img class="habit-icon" src="../icons/arrow-right.svg" alt="" />
+            </button>
+          </div> -->
+        </div>
+      </section>
+
+      <!-- INPUT SECTION -->
+      <section class="section-input">
+        <div class="container">
+          <div class="container-add-habit-input">
+            <h3 class="heading-tertiary">Dodaj nowy nawyk</h3>
+            <div class="wrapper-inputs">
+              <div class="wrapper-label">
+                <label for="">Nazwa nawyku</label>
+                <input
+                  class="input-name"
+                  type="text"
+                  placeholder="np: Czytać książkę"
+                />
+              </div>
+              <div class="wrapper-label">
+                <label for="frequency">Częstotliwość</label>
+                <select class="input-frequency" name="Częstotliwość" id="">
+                  <option value="7">Codziennie</option>
+                  <option value="1">1 raz w tygodniu</option>
+                  <option value="2">2 razy w tygodniu</option>
+                  <option value="3">3 razy w tygodniu</option>
+                  <option value="4">4 razy w tygodniu</option>
+                  <option value="5">5 razy w tygodniu</option>
+                  <option value="6">6 razy w tygodniu</option>
+                </select>
+                <label class="weekdays-only-option" for="weekdays-only">
+                  <input
+                    class="input-weekdays-only"
+                    id="weekdays-only"
+                    type="checkbox"
+                  />
+                  <span>Tylko dni robocze (pon.-pt.)</span>
+                </label>
+              </div>
+              <div class="wrapper-label">
+                <label for="">Kolor</label>
+                <div class="wrapper-input-icon">
+                  <input class="input-color" type="color" />
+                  <span class="color-circle"></span>
+                  <img
+                    class="icon-selector-icon-arrow"
+                    src="../icons/arrow-down.svg"
+                    alt=""
+                  />
+                </div>
+              </div>
+              <div class="wrapper-label">
+                <label for="">Ikonka</label>
+                <div class="icon-picker">
+                  <button
+                    class="wrapper-input-icon picker-trigger"
+                    type="button"
+                  >
+                    <img
+                      class="icon-selector-icon"
+                      src="../icons/habit-icons/alarm-clock.svg"
+                      alt=""
+                    />
+                    <img
+                      class="icon-selector-icon-arrow"
+                      src="../icons/arrow-down.svg"
+                      alt=""
+                    />
+                  </button>
+
+                  <div class="icon-picker-menu" aria-label="Lista ikon"></div>
+                </div>
+              </div>
+              <button class="btn btn--add-habit">Dodaj nawyk</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- HABITS IN MONTH SECTION -->
+      <section class="section-habits-in-month">
+        <div class="container">
+          <div class="wrapper-habits-in-month grid">
+            <div class="habits-month-heading">
+              <h3 class="heading-tertiary">Twoje nawyki w tym miesiącu</h3>
+              <p class="habit-list-count">0 nawyków</p>
+            </div>
+
+            <!-- Blank Habit Wrapper -->
+            <div class="grid grid-blank-habit">
+              <img
+                class="image-blank-habit-wrapper"
+                src="../Images/ChatGPT Image Sep 7, 2026, 05_02_07 PM.png"
+                alt=""
+              />
+              <h2 class="heading-secondary">
+                Nie masz jeszcze żadnych nawyków
+              </h2>
+              <p class="paragraph-description text-blank-habit-wraper">
+                Dodaj swój pierwszy nawyk i zacznij budować lepsze nawyki
+                każdego dnia
+              </p>
+            </div>
+
+            <!-- Habit Wrapper -->
+            <div class="grid habits-container"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="../script.js"></script>
+  </body>
+</html>

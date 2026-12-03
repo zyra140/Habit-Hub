@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kalendarz | Habit Hub</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="../css/general.css" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+  <body>
+    <!-- NAV SIDE BAR -->
+    <header class="header">
+      <img class="logo" src="../icons/logo_horizontal.png" alt="HabHab logo" />
+      <nav class="main-nav">
+        <ul class="main-nav-list">
+          <li>
+            <a class="main-nav-link" href="../html/index.html"
+              ><img
+                class="nav-icon"
+                src="../icons/house-regular-full.svg"
+                alt=""
+              />Przegląd</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/nawyki.html"
+              ><img
+                class="nav-icon"
+                src="../icons/spiral-solid-full.svg"
+                alt=""
+              />Nawyki</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/statystyki.html"
+              ><img
+                class="nav-icon"
+                src="../icons/chart-bar-regular-full.svg"
+                alt=""
+              />Statystyki</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link active" href="../html/kalendarz.html"
+              ><img
+                class="nav-icon"
+                src="../icons/calendar-days-regular-full.svg"
+                alt=""
+              />Kalendarz</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/znajomi.html"
+              ><img
+                class="nav-icon"
+                src="../icons/user-regular-full.svg"
+                alt=""
+              />Znajomi</a
+            >
+          </li>
+          <li>
+            <a class="main-nav-link" href="../html/ustawienia.html"
+              ><img
+                class="nav-icon"
+                src="../icons/gear-solid-full.svg"
+                alt=""
+              />Ustawienia</a
+            >
+          </li>
+        </ul>
+      </nav>
+    </header>
+    <main class="section-calendar-history">
+      <div class="container">
+        <section class="calendar-history">
+          <div class="calendar-history-heading">
+            <div>
+              <h1 class="heading-secondary">Kalendarz nawyków</h1>
+              <p class="paragraph-description">
+                Przeglądaj historię i uzupełniaj statusy dni dla wybranego miesiąca.
+              </p>
+            </div>
+            <div class="calendar-month-navigation" aria-label="Wybór miesiąca">
+              <button class="btn btn--month-switcher" type="button" data-calendar-month="-1" aria-label="Poprzedni miesiąc">
+                <img src="../icons/caret-left-fill.svg" alt="" />
+              </button>
+              <h2 class="calendar-month-label" aria-live="polite"></h2>
+              <button class="btn btn--month-switcher" type="button" data-calendar-month="1" aria-label="Następny miesiąc">
+                <img src="../icons/caret-right-fill.svg" alt="" />
+              </button>
+            </div>
+          </div>
+          <p class="calendar-history-help">
+            Zaznacz jeden lub kilka dni, wybierz status i zapisz zmiany.
+            Dni poprawione po zakończeniu tygodnia będą oznaczone jako spóźnione.
+          </p>
+          <div class="calendar-history-legend" aria-label="Legenda statusów">
+            <span><i class="legend-dot is-completed"></i> Wykonano</span>
+            <span><i class="legend-dot is-skipped"></i> Pominięto</span>
+            <span><i class="legend-dot is-missed"></i> Nie wykonano</span>
+            <span><i class="legend-dot is-pending"></i> Do wykonania</span>
+            <span><i class="legend-dot is-late"></i> Spóźniona korekta</span>
+          </div>
+          <div class="calendar-history-habits"></div>
+        </section>
+      </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="../script.js"></script>
+  </body>
+</html>
